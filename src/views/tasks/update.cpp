@@ -2,6 +2,7 @@
 
 #include <docs/definitions/goals.hpp>
 #include <docs/definitions/tasks.hpp>
+#include <events/event_publisher.hpp>
 
 #include <userver/components/component_config.hpp>
 #include <userver/components/component_context.hpp>
@@ -90,7 +91,8 @@ UpdateTaskStatus::UpdateTaskStatus(
                 .Get()),
       tasks_storage_(context
                 .FindComponent<jwt_auth::repositories::TasksRepositoryComponent>()
-                .Get()) {}
+                .Get()),
+      event_publisher_(std::make_shared<jwt_auth::events::EventPublisher>()) {}
 
 userver::formats::json::Value UpdateTaskStatus::HandleRequestJsonThrow(
     const userver::server::http::HttpRequest& request,
@@ -155,6 +157,15 @@ userver::formats::json::Value UpdateTaskStatus::HandleRequestJsonThrow(
   }
 
   request.GetHttpResponse().SetStatus(userver::server::http::HttpStatus::kOk);
+
+  jwt_auth::events::TaskStatusUpdatedEvent event{
+      .task_id = updated_task->id,
+      .goal_id = updated_task->goalId,
+      .user_id = user_id,
+      .old_status = new_status,
+      .new_status = new_status,
+  };
+  event_publisher_->PublishTaskStatusUpdated(event);
 
   CreateTaskResponseBody resp;
   resp.id = updated_task->id;

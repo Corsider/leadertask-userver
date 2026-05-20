@@ -6,6 +6,8 @@
 #include <repositories/tasks_repository.hpp>
 #include <repositories/goals_repository_component.hpp>
 #include <repositories/tasks_repository_component.hpp>
+#include <events/event_publisher.hpp>
+#include <memory>
 
 namespace jwt_auth::tasks {
 
@@ -25,6 +27,7 @@ class UpdateTaskStatus final
  private:
   jwt_auth::repositories::GoalsRepository& goals_storage_;
   jwt_auth::repositories::TasksRepository& tasks_storage_;
+  std::shared_ptr<jwt_auth::events::EventPublisher> event_publisher_;
 };
 
 }  // namespace jwt_auth::tasks

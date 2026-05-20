@@ -1,6 +1,7 @@
 #include "create.hpp"
 
 #include <docs/definitions/goals.hpp>
+#include <events/event_publisher.hpp>
 
 #include <userver/components/component_config.hpp>
 #include <userver/components/component_context.hpp>
@@ -59,7 +60,8 @@ Create::Create(const userver::components::ComponentConfig& config,
                 .Get()),
       usersStorage_(context
                 .FindComponent<jwt_auth::repositories::UsersRepositoryComponent>()
-                .Get()) {}
+                .Get()),
+      event_publisher_(std::make_shared<jwt_auth::events::EventPublisher>()) {}
 
 userver::formats::json::Value Create::HandleRequestJsonThrow(
     const userver::server::http::HttpRequest& request,
@@ -102,14 +104,27 @@ userver::formats::json::Value Create::HandleRequestJsonThrow(
   const auto goal =
       storage_.CreateGoal(user_id, body.title, body.description.value_or(""));
 
+  const std::string goal_id = goal.id.value_or("");
+  const std::int64_t user_id_value = goal.userId.value_or(0);
+  const std::string goal_title = goal.title.value_or("");
+  const std::string goal_description = goal.description.value_or("");
+
   request.GetHttpResponse().SetStatus(
       userver::server::http::HttpStatus::kCreated);
 
+  jwt_auth::events::GoalCreatedEvent event{
+      .goal_id = goal_id,
+      .user_id = user_id_value,
+      .title = goal_title,
+      .description = goal_description,
+  };
+  event_publisher_->PublishGoalCreated(event);
+
   CreateGoalResponseBody resp;
-  resp.id = goal.id;
-  resp.title = goal.title;
-  resp.description = goal.description;
-  resp.userId = goal.userId;
+  resp.id = goal_id;
+  resp.title = goal_title;
+  resp.description = goal_description;
+  resp.userId = user_id_value;
   return userver::formats::json::ValueBuilder{resp}.ExtractValue();
 }
 

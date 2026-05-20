@@ -33,6 +33,22 @@ services:
       - ./data.js:/docker-entrypoint-initdb.d/init.js
     restart: unless-stopped
 
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: jwt_auth_rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   userver:
     build:
       context: .
@@ -43,14 +59,31 @@ services:
     depends_on:
       - postgres
       - mongo
+      - rabbitmq
     environment:
       DB_CONNECTION: postgresql://userver:userver@postgres:5432/goals_db
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
     restart: unless-stopped
     cap_add:
       - SYS_PTRACE
     security_opt:
       - seccomp=unconfined
     user: "1000:1000"
+
+  event_consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jwt_auth_event_consumer
+    depends_on:
+      - rabbitmq
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+    restart: unless-stopped
+    user: "1000:1000"
+    command: ["./build-debug/event_consumer"]
 
 volumes:
   postgres_data:
